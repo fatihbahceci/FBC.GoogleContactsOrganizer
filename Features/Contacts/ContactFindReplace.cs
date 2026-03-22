@@ -8,7 +8,7 @@ public sealed class ContactFindReplace
 {
     public record Command(
         List<string> ResourceNames,
-        string Field,           // "firstName", "lastName", "phone", "email", "organization", "jobTitle", "notes", "nickname"
+        string Field,           // "firstName", "middleName", "lastName", "honorificPrefix", "honorificSuffix", "phone", "email", "organization", "jobTitle", "notes", "nickname", "gender", "fileAs", "occupation"
         string Find,
         string Replace,
         bool CaseSensitive,
@@ -85,30 +85,41 @@ public sealed class ContactFindReplace
             switch (req.Field)
             {
                 case "firstName":
+                case "middleName":
                 case "lastName":
+                case "honorificPrefix":
+                case "honorificSuffix":
                 {
                     var name = contact.Names?.FirstOrDefault();
                     if (name == null) break;
                     var first = name.GivenName ?? "";
+                    var middle = name.MiddleName ?? "";
                     var last = name.FamilyName ?? "";
-                    var newFirst = first;
-                    var newLast = last;
+                    var prefix = name.HonorificPrefix ?? "";
+                    var suffix = name.HonorificSuffix ?? "";
 
-                    if (req.Field == "firstName")
-                        (newFirst, var c) = DoReplace(first, req.Find, req.Replace, req.WholeField, comparison);
-                    else
-                        (newLast, var c2) = DoReplace(last, req.Find, req.Replace, req.WholeField, comparison);
+                    string target = req.Field switch
+                    {
+                        "firstName" => first,
+                        "middleName" => middle,
+                        "lastName" => last,
+                        "honorificPrefix" => prefix,
+                        "honorificSuffix" => suffix,
+                        _ => ""
+                    };
 
-                    var cnt = req.Field == "firstName"
-                        ? DoReplace(first, req.Find, req.Replace, req.WholeField, comparison).count
-                        : DoReplace(last, req.Find, req.Replace, req.WholeField, comparison).count;
-
+                    var (newVal, cnt) = DoReplace(target, req.Find, req.Replace, req.WholeField, comparison);
                     if (cnt > 0)
                     {
-                        if (req.Field == "firstName") newFirst = DoReplace(first, req.Find, req.Replace, req.WholeField, comparison).result;
-                        else newLast = DoReplace(last, req.Find, req.Replace, req.WholeField, comparison).result;
-
-                        person.Names = new List<Name> { new() { GivenName = newFirst, FamilyName = newLast } };
+                        var n = new Name
+                        {
+                            GivenName = req.Field == "firstName" ? newVal : first,
+                            MiddleName = req.Field == "middleName" ? newVal : middle,
+                            FamilyName = req.Field == "lastName" ? newVal : last,
+                            HonorificPrefix = req.Field == "honorificPrefix" ? newVal : prefix,
+                            HonorificSuffix = req.Field == "honorificSuffix" ? newVal : suffix
+                        };
+                        person.Names = new List<Name> { n };
                         fields.Add("names");
                         count += cnt;
                     }
@@ -196,6 +207,47 @@ public sealed class ContactFindReplace
                         fields.Add("nicknames");
                         count += c;
                     }
+                    break;
+                }
+
+                case "gender":
+                {
+                    var gender = contact.Genders?.FirstOrDefault()?.Value ?? "";
+                    var (newVal, c) = DoReplace(gender, req.Find, req.Replace, req.WholeField, comparison);
+                    if (c > 0)
+                    {
+                        person.Genders = new List<Gender> { new() { Value = newVal } };
+                        fields.Add("genders");
+                        count += c;
+                    }
+                    break;
+                }
+
+                case "fileAs":
+                {
+                    var fileAs = contact.FileAses?.FirstOrDefault()?.Value ?? "";
+                    var (newVal, c) = DoReplace(fileAs, req.Find, req.Replace, req.WholeField, comparison);
+                    if (c > 0)
+                    {
+                        person.FileAses = new List<FileAs> { new() { Value = newVal } };
+                        fields.Add("fileAses");
+                        count += c;
+                    }
+                    break;
+                }
+
+                case "occupation":
+                {
+                    if (contact.Occupations == null || contact.Occupations.Count == 0) break;
+                    var occupations = new List<Occupation>();
+                    bool any = false;
+                    foreach (var o in contact.Occupations)
+                    {
+                        var (newVal, c) = DoReplace(o.Value ?? "", req.Find, req.Replace, req.WholeField, comparison);
+                        occupations.Add(new Occupation { Value = newVal });
+                        if (c > 0) { any = true; count += c; }
+                    }
+                    if (any) { person.Occupations = occupations; fields.Add("occupations"); }
                     break;
                 }
             }

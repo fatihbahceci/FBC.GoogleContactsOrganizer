@@ -157,6 +157,15 @@
                         <button class="dropdown-item" @click="applyFilter('noBirthday')" x-text="$store.i18n.t('filters.noBirthday')"></button>
                         <button class="dropdown-item" @click="applyFilter('hasNotes')" x-text="$store.i18n.t('filters.hasNotes')"></button>
                         <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Extra Fields</small>
+                        <button class="dropdown-item" @click="applyFilter('hasMiddleName')" x-text="$store.i18n.t('filters.hasMiddleName')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasGender')" x-text="$store.i18n.t('filters.hasGender')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasOccupation')" x-text="$store.i18n.t('filters.hasOccupation')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasEvents')" x-text="$store.i18n.t('filters.hasEvents')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasUserDefined')" x-text="$store.i18n.t('filters.hasUserDefined')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasImClients')" x-text="$store.i18n.t('filters.hasImClients')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasExternalIds')" x-text="$store.i18n.t('filters.hasExternalIds')"></button>
+                        <div class="dropdown-divider"></div>
                         <div class="px-3 py-1">
                             <strong x-text="$store.i18n.t('filters.byLabel')"></strong>
                             <div class="label-filter-list mt-1">
@@ -263,18 +272,48 @@
 
                             <!-- Name -->
                             <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.honorificPrefix')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.honorificPrefix" placeholder="Mr., Dr., ...">
+                            </div>
+                            <div class="mb-2">
                                 <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.firstName')"></label>
                                 <input type="text" class="form-control form-control-sm" x-model="editForm.firstName">
                             </div>
                             <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.middleName')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.middleName">
+                            </div>
+                            <div class="mb-2">
                                 <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.lastName')"></label>
                                 <input type="text" class="form-control form-control-sm" x-model="editForm.lastName">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.honorificSuffix')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.honorificSuffix" placeholder="Jr., Sr., ...">
                             </div>
 
                             <!-- Nickname -->
                             <div class="mb-2">
                                 <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.nickname')"></label>
                                 <input type="text" class="form-control form-control-sm" x-model="editForm.nickname">
+                            </div>
+
+                            <!-- File As -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.fileAs')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.fileAs">
+                            </div>
+
+                            <!-- Gender -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.gender')"></label>
+                                <select class="form-select form-select-sm" x-model="editForm.gender">
+                                    <option value="">—</option>
+                                    <option value="male">Male</option>
+                                    <option value="female">Female</option>
+                                    <option value="unspecified">Unspecified</option>
+                                    <option value="other">Other</option>
+                                </select>
                             </div>
 
                             <!-- Phone Numbers -->
@@ -437,6 +476,231 @@
                             <div class="mb-2">
                                 <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.notes')"></label>
                                 <textarea class="form-control form-control-sm" rows="3" x-model="editForm.notes"></textarea>
+                            </div>
+
+                            <!-- Occupations -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.occupations')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.occupations.push({value:''})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(occ, idx) in editForm.occupations" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="occ.value">
+                                        <button class="btn btn-outline-danger" @click="editForm.occupations.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Events -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.events')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.events.push({date:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(ev, idx) in editForm.events" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="ev.date" placeholder="YYYY-MM-DD">
+                                        <select class="form-select" style="max-width:110px" x-model="ev.type">
+                                            <option value="anniversary">Anniversary</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.events.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- IM Clients -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.imClients')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.imClients.push({username:'',protocol:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(im, idx) in editForm.imClients" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="im.username" placeholder="Username">
+                                        <input type="text" class="form-control" style="max-width:80px" x-model="im.protocol" placeholder="Protocol">
+                                        <select class="form-select" style="max-width:80px" x-model="im.type">
+                                            <option value="home">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.imClients.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- SIP Addresses -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.sipAddresses')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.sipAddresses.push({value:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(sip, idx) in editForm.sipAddresses" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="sip.value">
+                                        <select class="form-select" style="max-width:80px" x-model="sip.type">
+                                            <option value="home">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.sipAddresses.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- External IDs -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.externalIds')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.externalIds.push({value:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(ext, idx) in editForm.externalIds" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="ext.value">
+                                        <select class="form-select" style="max-width:100px" x-model="ext.type">
+                                            <option value="account">Account</option>
+                                            <option value="customer">Customer</option>
+                                            <option value="loginId">Login ID</option>
+                                            <option value="organization">Org</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.externalIds.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- User Defined -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.userDefined')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.userDefined.push({key:'',value:''})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(ud, idx) in editForm.userDefined" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="ud.key" :placeholder="$store.i18n.t('edit.key')">
+                                        <input type="text" class="form-control" x-model="ud.value" :placeholder="$store.i18n.t('edit.value')">
+                                        <button class="btn btn-outline-danger" @click="editForm.userDefined.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Locations -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.locations')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.locations.push({value:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(loc, idx) in editForm.locations" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="loc.value">
+                                        <select class="form-select" style="max-width:80px" x-model="loc.type">
+                                            <option value="desk">Desk</option>
+                                            <option value="floor">Floor</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.locations.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Calendar URLs -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.calendarUrls')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.calendarUrls.push({url:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(cal, idx) in editForm.calendarUrls" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="url" class="form-control" x-model="cal.url" placeholder="https://...">
+                                        <select class="form-select" style="max-width:80px" x-model="cal.type">
+                                            <option value="home">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.calendarUrls.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Client Data -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.clientData')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.clientData.push({key:'',value:''})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(cd, idx) in editForm.clientData" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="cd.key" :placeholder="$store.i18n.t('edit.key')">
+                                        <input type="text" class="form-control" x-model="cd.value" :placeholder="$store.i18n.t('edit.value')">
+                                        <button class="btn btn-outline-danger" @click="editForm.clientData.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Misc Keywords -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.miscKeywords')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.miscKeywords.push({value:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(mk, idx) in editForm.miscKeywords" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="mk.value">
+                                        <select class="form-select" style="max-width:110px" x-model="mk.type">
+                                            <option value="outlook.billingInformation">Billing</option>
+                                            <option value="outlook.directoryServer">Directory</option>
+                                            <option value="outlook.keyword">Keyword</option>
+                                            <option value="outlook.mileage">Mileage</option>
+                                            <option value="outlook.priority">Priority</option>
+                                            <option value="outlook.sensitivity">Sensitivity</option>
+                                            <option value="outlook.subject">Subject</option>
+                                            <option value="outlook.user">User</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.miscKeywords.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
                             </div>
 
                             <!-- Labels (editable) -->
@@ -851,13 +1115,19 @@
                         <label class="form-label fw-bold" x-text="$store.i18n.t('findReplace.field')"></label>
                         <select class="form-select" x-model="findReplace.field">
                             <option value="firstName" x-text="$store.i18n.t('columns.firstName')"></option>
+                            <option value="middleName" x-text="$store.i18n.t('columns.middleName')"></option>
                             <option value="lastName" x-text="$store.i18n.t('columns.lastName')"></option>
+                            <option value="honorificPrefix" x-text="$store.i18n.t('columns.honorificPrefix')"></option>
+                            <option value="honorificSuffix" x-text="$store.i18n.t('columns.honorificSuffix')"></option>
                             <option value="phone" x-text="$store.i18n.t('columns.phones')"></option>
                             <option value="email" x-text="$store.i18n.t('columns.emails')"></option>
                             <option value="organization" x-text="$store.i18n.t('columns.organization')"></option>
                             <option value="jobTitle" x-text="$store.i18n.t('columns.jobTitle')"></option>
                             <option value="notes" x-text="$store.i18n.t('columns.notes')"></option>
                             <option value="nickname" x-text="$store.i18n.t('columns.nickname')"></option>
+                            <option value="gender" x-text="$store.i18n.t('columns.gender')"></option>
+                            <option value="fileAs" x-text="$store.i18n.t('columns.fileAs')"></option>
+                            <option value="occupation" x-text="$store.i18n.t('columns.occupations')"></option>
                         </select>
                     </div>
                     <div class="mb-3">

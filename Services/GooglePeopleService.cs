@@ -9,7 +9,9 @@ public class GooglePeopleService
 
     private const string AllPersonFields =
         "names,phoneNumbers,emailAddresses,addresses,organizations,birthdays," +
-        "biographies,memberships,nicknames,urls,relations,photos,metadata";
+        "biographies,memberships,nicknames,urls,relations,photos,metadata," +
+        "events,genders,imClients,sipAddresses,externalIds,userDefined," +
+        "occupations,fileAses,locations,calendarUrls,clientData,miscKeywords";
 
     public GooglePeopleService(GoogleAuthService authService)
     {

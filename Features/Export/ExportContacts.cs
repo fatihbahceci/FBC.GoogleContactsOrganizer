@@ -62,7 +62,10 @@ public sealed class ExportContacts
             return new Dictionary<string, string>
             {
                 ["firstName"] = c.FirstName,
+                ["middleName"] = c.MiddleName,
                 ["lastName"] = c.LastName,
+                ["honorificPrefix"] = c.HonorificPrefix,
+                ["honorificSuffix"] = c.HonorificSuffix,
                 ["displayName"] = c.DisplayName,
                 ["phones"] = string.Join("; ", c.PhoneNumbers.Select(p => p.Value)),
                 ["emails"] = string.Join("; ", c.Emails.Select(e => e.Value)),
@@ -74,7 +77,19 @@ public sealed class ExportContacts
                 ["labels"] = string.Join("; ", c.Labels.Select(l => l.Name)),
                 ["nickname"] = c.Nickname,
                 ["urls"] = string.Join("; ", c.Urls.Select(u => u.Value)),
-                ["relations"] = string.Join("; ", c.Relations.Select(r => $"{r.Person} ({r.Type})"))
+                ["relations"] = string.Join("; ", c.Relations.Select(r => $"{r.Person} ({r.Type})")),
+                ["gender"] = c.Gender,
+                ["occupations"] = string.Join("; ", c.Occupations),
+                ["events"] = string.Join("; ", c.Events.Select(e => $"{e.Date} ({e.Type})")),
+                ["imClients"] = string.Join("; ", c.ImClients.Select(im => $"{im.Username} ({im.Protocol})")),
+                ["sipAddresses"] = string.Join("; ", c.SipAddresses.Select(s => s.Value)),
+                ["externalIds"] = string.Join("; ", c.ExternalIds.Select(e => $"{e.Value} ({e.Type})")),
+                ["userDefined"] = string.Join("; ", c.UserDefined.Select(u => $"{u.Key}: {u.Value}")),
+                ["fileAs"] = c.FileAs,
+                ["locations"] = string.Join("; ", c.Locations.Select(l => l.Value)),
+                ["calendarUrls"] = string.Join("; ", c.CalendarUrls.Select(cu => cu.Url)),
+                ["clientData"] = string.Join("; ", c.ClientData.Select(cd => $"{cd.Key}: {cd.Value}")),
+                ["miscKeywords"] = string.Join("; ", c.MiscKeywords.Select(m => m.Value))
             };
         }
 

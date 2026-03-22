@@ -10,7 +10,10 @@ public sealed class ContactUpdate
         string ResourceName,
         string Etag,
         string FirstName,
+        string? MiddleName,
         string LastName,
+        string? HonorificPrefix,
+        string? HonorificSuffix,
         List<ContactsGetAll.PhoneDto>? PhoneNumbers,
         List<ContactsGetAll.EmailDto>? Emails,
         List<AddressInput>? Addresses,
@@ -20,7 +23,19 @@ public sealed class ContactUpdate
         string? Birthday,
         string? Nickname,
         List<ContactsGetAll.UrlDto>? Urls,
-        List<ContactsGetAll.RelationDto>? Relations
+        List<ContactsGetAll.RelationDto>? Relations,
+        string? Gender,
+        List<string>? Occupations,
+        List<ContactsGetAll.EventDto>? Events,
+        List<ContactsGetAll.ImClientDto>? ImClients,
+        List<ContactsGetAll.SipAddressDto>? SipAddresses,
+        List<ContactsGetAll.ExternalIdDto>? ExternalIds,
+        List<ContactsGetAll.UserDefinedDto>? UserDefined,
+        string? FileAs,
+        List<ContactsGetAll.LocationDto>? Locations,
+        List<ContactsGetAll.CalendarUrlDto>? CalendarUrls,
+        List<ContactsGetAll.ClientDataDto>? ClientData,
+        List<ContactsGetAll.MiscKeywordDto>? MiscKeywords
     ) : IRequest;
 
     public record AddressInput(string Type, string StreetAddress, string City,
@@ -36,7 +51,14 @@ public sealed class ContactUpdate
                 ETag = request.Etag,
                 Names = new List<Name>
                 {
-                    new() { GivenName = request.FirstName, FamilyName = request.LastName }
+                    new()
+                    {
+                        GivenName = request.FirstName,
+                        MiddleName = request.MiddleName ?? "",
+                        FamilyName = request.LastName,
+                        HonorificPrefix = request.HonorificPrefix ?? "",
+                        HonorificSuffix = request.HonorificSuffix ?? ""
+                    }
                 }
             };
 
@@ -129,6 +151,110 @@ public sealed class ContactUpdate
                     .Select(r => new Relation { Person = r.Person, Type = r.Type })
                     .ToList();
                 updateFields.Add("relations");
+            }
+
+            if (request.Gender != null)
+            {
+                person.Genders = new List<Gender>
+                {
+                    new() { Value = request.Gender }
+                };
+                updateFields.Add("genders");
+            }
+
+            if (request.Occupations != null)
+            {
+                person.Occupations = request.Occupations
+                    .Select(o => new Occupation { Value = o })
+                    .ToList();
+                updateFields.Add("occupations");
+            }
+
+            if (request.Events != null)
+            {
+                person.Events = request.Events
+                    .Select(e =>
+                    {
+                        var ev = new Event { Type = e.Type };
+                        if (DateOnly.TryParse(e.Date, out var d))
+                            ev.Date = new Date { Year = d.Year, Month = d.Month, Day = d.Day };
+                        return ev;
+                    })
+                    .ToList();
+                updateFields.Add("events");
+            }
+
+            if (request.ImClients != null)
+            {
+                person.ImClients = request.ImClients
+                    .Select(im => new ImClient { Username = im.Username, Protocol = im.Protocol, Type = im.Type })
+                    .ToList();
+                updateFields.Add("imClients");
+            }
+
+            if (request.SipAddresses != null)
+            {
+                person.SipAddresses = request.SipAddresses
+                    .Select(s => new SipAddress { Value = s.Value, Type = s.Type })
+                    .ToList();
+                updateFields.Add("sipAddresses");
+            }
+
+            if (request.ExternalIds != null)
+            {
+                person.ExternalIds = request.ExternalIds
+                    .Select(e => new ExternalId { Value = e.Value, Type = e.Type })
+                    .ToList();
+                updateFields.Add("externalIds");
+            }
+
+            if (request.UserDefined != null)
+            {
+                person.UserDefined = request.UserDefined
+                    .Select(u => new UserDefined { Key = u.Key, Value = u.Value })
+                    .ToList();
+                updateFields.Add("userDefined");
+            }
+
+            if (request.FileAs != null)
+            {
+                person.FileAses = new List<FileAs>
+                {
+                    new() { Value = request.FileAs }
+                };
+                updateFields.Add("fileAses");
+            }
+
+            if (request.Locations != null)
+            {
+                person.Locations = request.Locations
+                    .Select(l => new Location { Value = l.Value, Type = l.Type })
+                    .ToList();
+                updateFields.Add("locations");
+            }
+
+            if (request.CalendarUrls != null)
+            {
+                person.CalendarUrls = request.CalendarUrls
+                    .Select(c => new CalendarUrl { Url = c.Url, Type = c.Type })
+                    .ToList();
+                updateFields.Add("calendarUrls");
+            }
+
+            if (request.ClientData != null)
+            {
+                person.ClientData = request.ClientData
+                    .Select(c => new ClientData { Key = c.Key, Value = c.Value })
+                    .ToList();
+                updateFields.Add("clientData");
+            }
+
+            if (request.MiscKeywords != null)
+            {
+                person.MiscKeywords = request.MiscKeywords
+                    .Select(m => new MiscKeyword { Value = m.Value, Type = m.Type })
+                    .ToList();
+                updateFields.Add("miscKeywords");
             }
 
             await peopleService.UpdateContactAsync(

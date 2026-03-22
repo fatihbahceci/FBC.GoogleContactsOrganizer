@@ -16,7 +16,10 @@ public sealed class ContactsGetAll
         string ResourceName,
         string Etag,
         string FirstName,
+        string MiddleName,
         string LastName,
+        string HonorificPrefix,
+        string HonorificSuffix,
         string DisplayName,
         List<PhoneDto> PhoneNumbers,
         List<EmailDto> Emails,
@@ -29,7 +32,19 @@ public sealed class ContactsGetAll
         string Nickname,
         List<UrlDto> Urls,
         List<RelationDto> Relations,
-        string PhotoUrl
+        string PhotoUrl,
+        string Gender,
+        List<string> Occupations,
+        List<EventDto> Events,
+        List<ImClientDto> ImClients,
+        List<SipAddressDto> SipAddresses,
+        List<ExternalIdDto> ExternalIds,
+        List<UserDefinedDto> UserDefined,
+        string FileAs,
+        List<LocationDto> Locations,
+        List<CalendarUrlDto> CalendarUrls,
+        List<ClientDataDto> ClientData,
+        List<MiscKeywordDto> MiscKeywords
     );
 
     public record PhoneDto(string Value, string Type);
@@ -39,6 +54,15 @@ public sealed class ContactsGetAll
     public record LabelMembershipDto(string ResourceName, string Name);
     public record UrlDto(string Value, string Type);
     public record RelationDto(string Person, string Type);
+    public record EventDto(string Date, string Type);
+    public record ImClientDto(string Username, string Protocol, string Type);
+    public record SipAddressDto(string Value, string Type);
+    public record ExternalIdDto(string Value, string Type);
+    public record UserDefinedDto(string Key, string Value);
+    public record LocationDto(string Value, string Type);
+    public record CalendarUrlDto(string Url, string Type);
+    public record ClientDataDto(string Key, string Value);
+    public record MiscKeywordDto(string Value, string Type);
 
     internal sealed class Handler(GooglePeopleService peopleService, AppDbContext db)
         : IRequestHandler<Query, List<ContactDto>>
@@ -121,7 +145,10 @@ public sealed class ContactsGetAll
                 ResourceName: p.ResourceName ?? "",
                 Etag: p.ETag ?? "",
                 FirstName: name?.GivenName ?? "",
+                MiddleName: name?.MiddleName ?? "",
                 LastName: name?.FamilyName ?? "",
+                HonorificPrefix: name?.HonorificPrefix ?? "",
+                HonorificSuffix: name?.HonorificSuffix ?? "",
                 DisplayName: name?.DisplayName ?? "",
                 PhoneNumbers: (p.PhoneNumbers ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.PhoneNumber>())
                     .Select(ph => new PhoneDto(ph.Value ?? "", ph.Type ?? "")).ToList(),
@@ -148,7 +175,40 @@ public sealed class ContactsGetAll
                     .Select(u => new UrlDto(u.Value ?? "", u.Type ?? "")).ToList(),
                 Relations: (p.Relations ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.Relation>())
                     .Select(r => new RelationDto(r.Person ?? "", r.Type ?? "")).ToList(),
-                PhotoUrl: p.Photos?.FirstOrDefault()?.Url ?? ""
+                PhotoUrl: p.Photos?.FirstOrDefault()?.Url ?? "",
+                Gender: p.Genders?.FirstOrDefault()?.Value ?? "",
+                Occupations: (p.Occupations ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.Occupation>())
+                    .Select(o => o.Value ?? "").Where(v => v != "").ToList(),
+                Events: (p.Events ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.Event>())
+                    .Select(e =>
+                    {
+                        var d = e.Date;
+                        string dateStr;
+                        if (d == null)
+                            dateStr = "";
+                        else if (d.Year == null || d.Year == 0)
+                            dateStr = $"{d.Month:00}-{d.Day:00}";
+                        else
+                            dateStr = $"{d.Year:0000}-{d.Month:00}-{d.Day:00}";
+                        return new EventDto(dateStr, e.Type ?? "");
+                    }).ToList(),
+                ImClients: (p.ImClients ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.ImClient>())
+                    .Select(im => new ImClientDto(im.Username ?? "", im.Protocol ?? "", im.Type ?? "")).ToList(),
+                SipAddresses: (p.SipAddresses ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.SipAddress>())
+                    .Select(s => new SipAddressDto(s.Value ?? "", s.Type ?? "")).ToList(),
+                ExternalIds: (p.ExternalIds ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.ExternalId>())
+                    .Select(e => new ExternalIdDto(e.Value ?? "", e.Type ?? "")).ToList(),
+                UserDefined: (p.UserDefined ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.UserDefined>())
+                    .Select(u => new UserDefinedDto(u.Key ?? "", u.Value ?? "")).ToList(),
+                FileAs: p.FileAses?.FirstOrDefault()?.Value ?? "",
+                Locations: (p.Locations ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.Location>())
+                    .Select(l => new LocationDto(l.Value ?? "", l.Type ?? "")).ToList(),
+                CalendarUrls: (p.CalendarUrls ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.CalendarUrl>())
+                    .Select(c => new CalendarUrlDto(c.Url ?? "", c.Type ?? "")).ToList(),
+                ClientData: (p.ClientData ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.ClientData>())
+                    .Select(c => new ClientDataDto(c.Key ?? "", c.Value ?? "")).ToList(),
+                MiscKeywords: (p.MiscKeywords ?? Enumerable.Empty<Google.Apis.PeopleService.v1.Data.MiscKeyword>())
+                    .Select(m => new MiscKeywordDto(m.Value ?? "", m.Type ?? "")).ToList()
             );
         }
     }

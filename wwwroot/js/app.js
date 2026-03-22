@@ -53,7 +53,10 @@ function app() {
         // Column management
         allColumns: [
             { key: 'firstName', field: 'firstName' },
+            { key: 'middleName', field: 'middleName' },
             { key: 'lastName', field: 'lastName' },
+            { key: 'honorificPrefix', field: 'honorificPrefix' },
+            { key: 'honorificSuffix', field: 'honorificSuffix' },
             { key: 'phones', field: 'phoneNumbers' },
             { key: 'emails', field: 'emails' },
             { key: 'organization', field: 'organization' },
@@ -64,7 +67,19 @@ function app() {
             { key: 'labels', field: 'labels' },
             { key: 'nickname', field: 'nickname' },
             { key: 'urls', field: 'urls' },
-            { key: 'relations', field: 'relations' }
+            { key: 'relations', field: 'relations' },
+            { key: 'gender', field: 'gender' },
+            { key: 'occupations', field: 'occupations' },
+            { key: 'events', field: 'events' },
+            { key: 'imClients', field: 'imClients' },
+            { key: 'sipAddresses', field: 'sipAddresses' },
+            { key: 'externalIds', field: 'externalIds' },
+            { key: 'userDefined', field: 'userDefined' },
+            { key: 'fileAs', field: 'fileAs' },
+            { key: 'locations', field: 'locations' },
+            { key: 'calendarUrls', field: 'calendarUrls' },
+            { key: 'clientData', field: 'clientData' },
+            { key: 'miscKeywords', field: 'miscKeywords' }
         ],
         visibleColumns: ['firstName', 'lastName', 'phones'],
 
@@ -141,11 +156,16 @@ function app() {
         editContact: null,
         editPanelOpen: false,
         editForm: {
-            firstName: '', lastName: '',
+            firstName: '', middleName: '', lastName: '',
+            honorificPrefix: '', honorificSuffix: '',
             phoneNumbers: [], emails: [], addresses: [],
             organization: '', jobTitle: '', notes: '',
             birthday: '', nickname: '',
             urls: [], relations: [],
+            gender: '', occupations: [], events: [],
+            imClients: [], sipAddresses: [], externalIds: [],
+            userDefined: [], fileAs: '', locations: [],
+            calendarUrls: [], clientData: [], miscKeywords: [],
             labelsToAdd: [], labelsToRemove: []
         },
         editSaving: false,
@@ -311,7 +331,10 @@ function app() {
                 resourceName: c.resourceName,
                 etag: c.etag,
                 firstName: c.firstName,
+                middleName: c.middleName,
                 lastName: c.lastName,
+                honorificPrefix: c.honorificPrefix,
+                honorificSuffix: c.honorificSuffix,
                 displayName: c.displayName,
                 phoneNumbers: c.phoneNumbers || [],
                 emails: c.emails || [],
@@ -325,6 +348,18 @@ function app() {
                 urls: c.urls || [],
                 relations: c.relations || [],
                 photoUrl: c.photoUrl,
+                gender: c.gender,
+                occupations: c.occupations || [],
+                events: c.events || [],
+                imClients: c.imClients || [],
+                sipAddresses: c.sipAddresses || [],
+                externalIds: c.externalIds || [],
+                userDefined: c.userDefined || [],
+                fileAs: c.fileAs,
+                locations: c.locations || [],
+                calendarUrls: c.calendarUrls || [],
+                clientData: c.clientData || [],
+                miscKeywords: c.miscKeywords || [],
                 _raw: c
             }));
         },
@@ -447,6 +482,116 @@ function app() {
                         const rels = cell.getValue();
                         if (!rels || rels.length === 0) return '';
                         return rels.map(r => r.person ? `${r.person} (${r.type || ''})` : r).join(', ');
+                    }
+                },
+                middleName: {
+                    title: t('columns.middleName'), field: 'middleName',
+                    headerFilter: true, width: 130
+                },
+                honorificPrefix: {
+                    title: t('columns.honorificPrefix'), field: 'honorificPrefix',
+                    headerFilter: true, width: 100
+                },
+                honorificSuffix: {
+                    title: t('columns.honorificSuffix'), field: 'honorificSuffix',
+                    headerFilter: true, width: 100
+                },
+                gender: {
+                    title: t('columns.gender'), field: 'gender',
+                    headerFilter: true, width: 100
+                },
+                occupations: {
+                    title: t('columns.occupations'), field: 'occupations',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.join(', ');
+                    }
+                },
+                events: {
+                    title: t('columns.events'), field: 'events',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(e => `${e.date} (${e.type || ''})`).join(', ');
+                    }
+                },
+                imClients: {
+                    title: t('columns.imClients'), field: 'imClients',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(im => `${im.username} (${im.protocol || ''})`).join(', ');
+                    }
+                },
+                sipAddresses: {
+                    title: t('columns.sipAddresses'), field: 'sipAddresses',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(s => s.value).join(', ');
+                    }
+                },
+                externalIds: {
+                    title: t('columns.externalIds'), field: 'externalIds',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(e => `${e.value} (${e.type || ''})`).join(', ');
+                    }
+                },
+                userDefined: {
+                    title: t('columns.userDefined'), field: 'userDefined',
+                    headerSort: false, width: 180,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(u => `${u.key}: ${u.value}`).join(', ');
+                    }
+                },
+                fileAs: {
+                    title: t('columns.fileAs'), field: 'fileAs',
+                    headerFilter: true, width: 130
+                },
+                locations: {
+                    title: t('columns.locations'), field: 'locations',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(l => l.value).join(', ');
+                    }
+                },
+                calendarUrls: {
+                    title: t('columns.calendarUrls'), field: 'calendarUrls',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(c => c.url).join(', ');
+                    }
+                },
+                clientData: {
+                    title: t('columns.clientData'), field: 'clientData',
+                    headerSort: false, width: 180,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(c => `${c.key}: ${c.value}`).join(', ');
+                    }
+                },
+                miscKeywords: {
+                    title: t('columns.miscKeywords'), field: 'miscKeywords',
+                    headerSort: false, width: 160,
+                    formatter: (cell) => {
+                        const vals = cell.getValue();
+                        if (!vals || vals.length === 0) return '';
+                        return vals.map(m => m.value).join(', ');
                     }
                 }
             };
@@ -588,6 +733,20 @@ function app() {
                 } else {
                     this.filteredContacts = [...this.contacts];
                 }
+            } else if (filterType === 'hasMiddleName') {
+                this.filteredContacts = this.contacts.filter(c => c.middleName && c.middleName.trim().length > 0);
+            } else if (filterType === 'hasGender') {
+                this.filteredContacts = this.contacts.filter(c => c.gender && c.gender.trim().length > 0);
+            } else if (filterType === 'hasEvents') {
+                this.filteredContacts = this.contacts.filter(c => c.events && c.events.length > 0);
+            } else if (filterType === 'hasOccupation') {
+                this.filteredContacts = this.contacts.filter(c => c.occupations && c.occupations.length > 0);
+            } else if (filterType === 'hasUserDefined') {
+                this.filteredContacts = this.contacts.filter(c => c.userDefined && c.userDefined.length > 0);
+            } else if (filterType === 'hasImClients') {
+                this.filteredContacts = this.contacts.filter(c => c.imClients && c.imClients.length > 0);
+            } else if (filterType === 'hasExternalIds') {
+                this.filteredContacts = this.contacts.filter(c => c.externalIds && c.externalIds.length > 0);
             }
 
             this.filteredCount = this.filteredContacts.length;
@@ -619,7 +778,10 @@ function app() {
             this.editPanelOpen = true;
             this.editForm = {
                 firstName: contact.firstName || '',
+                middleName: contact.middleName || '',
                 lastName: contact.lastName || '',
+                honorificPrefix: contact.honorificPrefix || '',
+                honorificSuffix: contact.honorificSuffix || '',
                 phoneNumbers: (contact.phoneNumbers || []).map(p => ({ value: p.value, type: p.type || 'mobile' })),
                 emails: (contact.emails || []).map(e => ({ value: e.value, type: e.type || 'home' })),
                 addresses: (contact.addresses || []).map(a => ({
@@ -638,6 +800,18 @@ function app() {
                 nickname: contact.nickname || '',
                 urls: (contact.urls || []).map(u => ({ value: u.value || u, type: u.type || 'other' })),
                 relations: (contact.relations || []).map(r => ({ person: r.person || r, type: r.type || 'other' })),
+                gender: contact.gender || '',
+                occupations: (contact.occupations || []).map(o => ({ value: o })),
+                events: (contact.events || []).map(e => ({ date: e.date || '', type: e.type || 'other' })),
+                imClients: (contact.imClients || []).map(im => ({ username: im.username || '', protocol: im.protocol || '', type: im.type || 'other' })),
+                sipAddresses: (contact.sipAddresses || []).map(s => ({ value: s.value || '', type: s.type || 'other' })),
+                externalIds: (contact.externalIds || []).map(e => ({ value: e.value || '', type: e.type || 'other' })),
+                userDefined: (contact.userDefined || []).map(u => ({ key: u.key || '', value: u.value || '' })),
+                fileAs: contact.fileAs || '',
+                locations: (contact.locations || []).map(l => ({ value: l.value || '', type: l.type || 'other' })),
+                calendarUrls: (contact.calendarUrls || []).map(c => ({ url: c.url || '', type: c.type || 'other' })),
+                clientData: (contact.clientData || []).map(c => ({ key: c.key || '', value: c.value || '' })),
+                miscKeywords: (contact.miscKeywords || []).map(m => ({ value: m.value || '', type: m.type || 'other' })),
                 labelsToAdd: [],
                 labelsToRemove: []
             };
@@ -664,13 +838,27 @@ function app() {
                 const urls = this.editForm.urls.filter(u => u.value.trim());
                 const relations = this.editForm.relations.filter(r => r.person.trim());
 
+                const occupations = this.editForm.occupations.filter(o => o.value.trim()).map(o => o.value);
+                const events = this.editForm.events.filter(e => e.date.trim());
+                const imClients = this.editForm.imClients.filter(im => im.username.trim());
+                const sipAddrs = this.editForm.sipAddresses.filter(s => s.value.trim());
+                const extIds = this.editForm.externalIds.filter(e => e.value.trim());
+                const userDef = this.editForm.userDefined.filter(u => u.key.trim() || u.value.trim());
+                const locs = this.editForm.locations.filter(l => l.value.trim());
+                const calUrls = this.editForm.calendarUrls.filter(c => c.url.trim());
+                const cliData = this.editForm.clientData.filter(c => c.key.trim() || c.value.trim());
+                const miscKw = this.editForm.miscKeywords.filter(m => m.value.trim());
+
                 await apiFetch('/api/contacts', {
                     method: 'PUT',
                     body: JSON.stringify({
                         resourceName: this.editContact.resourceName,
                         etag: this.editContact.etag,
                         firstName: this.editForm.firstName,
+                        middleName: this.editForm.middleName || null,
                         lastName: this.editForm.lastName,
+                        honorificPrefix: this.editForm.honorificPrefix || null,
+                        honorificSuffix: this.editForm.honorificSuffix || null,
                         phoneNumbers: phones,
                         emails: emails,
                         addresses: addresses,
@@ -680,7 +868,19 @@ function app() {
                         birthday: this.editForm.birthday || null,
                         nickname: this.editForm.nickname || null,
                         urls: urls.length > 0 ? urls : null,
-                        relations: relations.length > 0 ? relations : null
+                        relations: relations.length > 0 ? relations : null,
+                        gender: this.editForm.gender || null,
+                        occupations: occupations.length > 0 ? occupations : null,
+                        events: events.length > 0 ? events : null,
+                        imClients: imClients.length > 0 ? imClients : null,
+                        sipAddresses: sipAddrs.length > 0 ? sipAddrs : null,
+                        externalIds: extIds.length > 0 ? extIds : null,
+                        userDefined: userDef.length > 0 ? userDef : null,
+                        fileAs: this.editForm.fileAs || null,
+                        locations: locs.length > 0 ? locs : null,
+                        calendarUrls: calUrls.length > 0 ? calUrls : null,
+                        clientData: cliData.length > 0 ? cliData : null,
+                        miscKeywords: miscKw.length > 0 ? miscKw : null
                     })
                 });
 

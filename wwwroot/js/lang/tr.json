@@ -22,7 +22,10 @@
   "columns": {
     "name": "Ad",
     "firstName": "Ad",
+    "middleName": "Ikinci Ad",
     "lastName": "Soyad",
+    "honorificPrefix": "Onek",
+    "honorificSuffix": "Sonek",
     "phones": "Telefon Numaralari",
     "emails": "E-postalar",
     "organization": "Kurulus",
@@ -33,7 +36,19 @@
     "labels": "Etiketler",
     "nickname": "Takma Ad",
     "urls": "Web Siteleri",
-    "relations": "Iliskiler"
+    "relations": "Iliskiler",
+    "gender": "Cinsiyet",
+    "occupations": "Meslekler",
+    "events": "Onemli Tarihler",
+    "imClients": "Anlik Mesajlasma",
+    "sipAddresses": "SIP Adresleri",
+    "externalIds": "Dis Kimlikler",
+    "userDefined": "Ozel Alanlar",
+    "fileAs": "Dosyalama Adi",
+    "locations": "Konumlar",
+    "calendarUrls": "Takvim URL'leri",
+    "clientData": "Istemci Verileri",
+    "miscKeywords": "Diger Anahtar Kelimeler"
   },
   "filters": {
     "all": "Tum Kisiler",
@@ -60,7 +75,14 @@
     "digitCount": "Hane",
     "allLengths": "Hepsi",
     "custom": "#",
-    "clearFilter": "Filtreyi Temizle"
+    "clearFilter": "Filtreyi Temizle",
+    "hasMiddleName": "Ikinci Adi Olanlar",
+    "hasGender": "Cinsiyeti Olanlar",
+    "hasOccupation": "Meslegi Olanlar",
+    "hasEvents": "Onemli Tarihi Olanlar",
+    "hasUserDefined": "Ozel Alani Olanlar",
+    "hasImClients": "Anlik Mesajlasmasi Olanlar",
+    "hasExternalIds": "Dis Kimligi Olanlar"
   },
   "bulk": {
     "manageLabels": "Etiketleri Yonet",
@@ -205,7 +227,9 @@
     "region": "Bolge/Il",
     "postalCode": "Posta Kodu",
     "country": "Ulke",
-    "personName": "Kisi adi"
+    "personName": "Kisi adi",
+    "key": "Anahtar",
+    "value": "Deger"
   },
   "toast": {
     "success": "Basarili",
