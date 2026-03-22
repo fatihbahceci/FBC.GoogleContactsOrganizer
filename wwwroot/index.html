@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Google Contacts Organizer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.0/dist/css/tabulator_bootstrap5.min.css" rel="stylesheet">
+    <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+
+<div x-data="app()" x-init="init()">
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="#" @click.prevent="currentPage='contacts'">
+                <i class="bi bi-person-lines-fill me-2"></i>
+                <span x-text="$store.i18n.t('appName')"></span>
+            </a>
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-sm" :class="currentPage==='contacts' ? 'btn-primary' : 'btn-outline-secondary'"
+                        @click="currentPage='contacts'">
+                    <i class="bi bi-people me-1"></i><span x-text="$store.i18n.t('nav.contacts')"></span>
+                </button>
+                <button class="btn btn-sm" :class="currentPage==='settings' ? 'btn-primary' : 'btn-outline-secondary'"
+                        @click="currentPage='settings'">
+                    <i class="bi bi-gear me-1"></i><span x-text="$store.i18n.t('nav.settings')"></span>
+                </button>
+                <button class="btn btn-sm" :class="currentPage==='help' ? 'btn-primary' : 'btn-outline-secondary'"
+                        @click="currentPage='help'">
+                    <i class="bi bi-question-circle me-1"></i><span x-text="$store.i18n.t('nav.help')"></span>
+                </button>
+                <div class="vr mx-1"></div>
+                <!-- Auth status with email -->
+                <span class="d-flex align-items-center me-2">
+                    <span class="status-dot" :class="isAuthenticated ? 'connected' : 'disconnected'"></span>
+                    <small>
+                        <span x-show="isAuthenticated && connectedEmail" x-text="connectedEmail"></span>
+                        <span x-show="isAuthenticated && !connectedEmail" x-text="$store.i18n.t('settings.connected')"></span>
+                        <span x-show="!isAuthenticated" x-text="$store.i18n.t('settings.notConnected')"></span>
+                    </small>
+                </span>
+                <!-- Language switcher -->
+                <select class="form-select form-select-sm" style="width:auto" @change="switchLanguage($event.target.value)" x-model="currentLang">
+                    <option value="en">EN</option>
+                    <option value="tr">TR</option>
+                </select>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid p-3">
+
+        <!-- ==================== CONTACTS PAGE ==================== -->
+        <div class="page-section" :class="{'active': currentPage==='contacts'}">
+
+            <!-- Toolbar -->
+            <div class="toolbar">
+                <button class="btn btn-outline-primary btn-sm" @click="fetchContacts()" :disabled="loading"
+                        :title="$store.i18n.t('contacts.fetchTooltip')">
+                    <i class="bi bi-cloud-download me-1"></i><span x-text="$store.i18n.t('contacts.fetch')"></span>
+                </button>
+
+                <!-- Column Toggle -->
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                        <i class="bi bi-layout-three-columns me-1"></i><span x-text="$store.i18n.t('contacts.columns')"></span>
+                    </button>
+                    <div class="dropdown-menu column-toggle-dropdown p-2">
+                        <template x-for="col in allColumns" :key="col.key">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" :id="'col-'+col.key"
+                                       :checked="visibleColumns.includes(col.key)"
+                                       @change="toggleColumn(col.key)">
+                                <label class="form-check-label" :for="'col-'+col.key" x-text="$store.i18n.t('columns.'+col.key)"></label>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="dropdown">
+                    <button class="btn btn-sm dropdown-toggle"
+                            :class="activeFilter ? 'btn-warning' : 'btn-outline-secondary'"
+                            data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                        <i class="bi bi-funnel me-1"></i><span x-text="$store.i18n.t('contacts.filters')"></span>
+                        <span x-show="activeFilter" class="ms-1" x-text="'(' + $store.i18n.t('filters.'+activeFilter) + ')'"></span>
+                    </button>
+                    <div class="dropdown-menu filter-dropdown p-2" style="max-height:400px;overflow-y:auto">
+                        <button class="dropdown-item" @click="applyFilter('all')" x-text="$store.i18n.t('filters.all')"></button>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Phone / Email</small>
+                        <button class="dropdown-item" @click="applyFilter('multiPhone')" x-text="$store.i18n.t('filters.multiPhone')"></button>
+                        <button class="dropdown-item" @click="applyFilter('noPhone')" x-text="$store.i18n.t('filters.noPhone')"></button>
+                        <button class="dropdown-item" @click="applyFilter('dirtyPhone')" x-text="$store.i18n.t('filters.dirtyPhone')"></button>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Phone Type</small>
+                        <div class="px-3 py-1">
+                            <select class="form-select form-select-sm" x-model="phoneTypeFilter"
+                                    @change="applyFilter('byPhoneType')">
+                                <option value="" x-text="$store.i18n.t('filters.allTypes')"></option>
+                                <template x-for="pt in allPhoneTypes" :key="pt.type">
+                                    <option :value="pt.type" x-text="pt.type + ' (' + pt.count + ')'"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted" x-text="$store.i18n.t('filters.phoneSearch')"></small>
+                        <div class="px-3 py-1">
+                            <div class="input-group input-group-sm mb-1">
+                                <span class="input-group-text" style="font-size:.75rem" x-text="$store.i18n.t('filters.startsWith')"></span>
+                                <input type="text" class="form-control" x-model="phoneStartsWith" placeholder="05, +90..."
+                                       @keydown.enter.prevent="applyFilter('phoneStartsWith')">
+                                <button class="btn btn-outline-primary" @click="applyFilter('phoneStartsWith')"><i class="bi bi-search"></i></button>
+                            </div>
+                            <div class="input-group input-group-sm mb-1">
+                                <span class="input-group-text" style="font-size:.75rem" x-text="$store.i18n.t('filters.endsWith')"></span>
+                                <input type="text" class="form-control" x-model="phoneEndsWith" placeholder="00, 99..."
+                                       @keydown.enter.prevent="applyFilter('phoneEndsWith')">
+                                <button class="btn btn-outline-primary" @click="applyFilter('phoneEndsWith')"><i class="bi bi-search"></i></button>
+                            </div>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text" style="font-size:.75rem" x-text="$store.i18n.t('filters.digitCount')"></span>
+                                <select class="form-select" x-model="phoneLengthFilter" @change="applyFilter('phoneLength')">
+                                    <option value="" x-text="$store.i18n.t('filters.allLengths')"></option>
+                                    <option value="10">10</option>
+                                    <option value="11">11</option>
+                                    <option value="12">12</option>
+                                    <option value="13">13</option>
+                                    <option value="14">14</option>
+                                </select>
+                                <input type="number" class="form-control" style="max-width:60px" min="1" max="20"
+                                       x-model="phoneLengthFilter" @change="applyFilter('phoneLength')"
+                                       :placeholder="$store.i18n.t('filters.custom')">
+                            </div>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Email</small>
+                        <button class="dropdown-item" @click="applyFilter('multiEmail')" x-text="$store.i18n.t('filters.multiEmail')"></button>
+                        <button class="dropdown-item" @click="applyFilter('noEmail')" x-text="$store.i18n.t('filters.noEmail')"></button>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Labels</small>
+                        <button class="dropdown-item" @click="applyFilter('noLabel')" x-text="$store.i18n.t('filters.noLabel')"></button>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Name / Org</small>
+                        <button class="dropdown-item" @click="applyFilter('duplicateNames')" x-text="$store.i18n.t('filters.duplicateNames')"></button>
+                        <button class="dropdown-item" @click="applyFilter('incompleteName')" x-text="$store.i18n.t('filters.incompleteName')"></button>
+                        <button class="dropdown-item" @click="applyFilter('noOrganization')" x-text="$store.i18n.t('filters.noOrganization')"></button>
+                        <div class="dropdown-divider"></div>
+                        <small class="dropdown-header px-3 text-muted">Address / Birthday / Notes</small>
+                        <button class="dropdown-item" @click="applyFilter('hasAddress')" x-text="$store.i18n.t('filters.hasAddress')"></button>
+                        <button class="dropdown-item" @click="applyFilter('noAddress')" x-text="$store.i18n.t('filters.noAddress')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasBirthday')" x-text="$store.i18n.t('filters.hasBirthday')"></button>
+                        <button class="dropdown-item" @click="applyFilter('noBirthday')" x-text="$store.i18n.t('filters.noBirthday')"></button>
+                        <button class="dropdown-item" @click="applyFilter('hasNotes')" x-text="$store.i18n.t('filters.hasNotes')"></button>
+                        <div class="dropdown-divider"></div>
+                        <div class="px-3 py-1">
+                            <strong x-text="$store.i18n.t('filters.byLabel')"></strong>
+                            <div class="label-filter-list mt-1">
+                                <template x-for="label in labels" :key="label.resourceName">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" :id="'lf-'+label.resourceName"
+                                               :checked="selectedFilterLabels.includes(label.resourceName)"
+                                               @change="toggleFilterLabel(label.resourceName)">
+                                        <label class="form-check-label" :for="'lf-'+label.resourceName" x-text="label.name"></label>
+                                    </div>
+                                </template>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary mt-1 w-100" @click="applyFilter('byLabel')"
+                                    :disabled="selectedFilterLabels.length===0"
+                                    x-text="$store.i18n.t('bulk.apply')"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <template x-if="activeFilter && activeFilter !== 'all'">
+                    <button class="btn btn-sm btn-outline-danger" @click="applyFilter('all')">
+                        <i class="bi bi-x-circle me-1"></i><span x-text="$store.i18n.t('filters.clearFilter')"></span>
+                    </button>
+                </template>
+
+                <div class="flex-grow-1"></div>
+
+                <!-- Bulk Actions -->
+                <div class="dropdown" x-show="selectedContacts.length > 0">
+                    <button class="btn btn-outline-info btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+                        <i class="bi bi-lightning me-1"></i>
+                        <span x-text="$store.i18n.t('contacts.bulkActions')"></span>
+                        <span class="badge bg-info ms-1" x-text="selectedContacts.length"></span>
+                    </button>
+                    <div class="dropdown-menu">
+                        <button class="dropdown-item" @click="openLabelModal()">
+                            <i class="bi bi-tags me-2"></i><span x-text="$store.i18n.t('bulk.manageLabels')"></span>
+                        </button>
+                        <button class="dropdown-item" @click="openSplitModal()"
+                                x-show="selectedContacts.some(c => c.phoneNumbers && c.phoneNumbers.length > 1)">
+                            <i class="bi bi-scissors me-2"></i><span x-text="$store.i18n.t('bulk.splitContacts')"></span>
+                        </button>
+                        <button class="dropdown-item" @click="openPhoneCleanModal()">
+                            <i class="bi bi-phone me-2"></i><span x-text="$store.i18n.t('bulk.cleanPhones')"></span>
+                        </button>
+                        <button class="dropdown-item" @click="openPhoneTypeModal()"
+                                x-show="phoneTypeFilter">
+                            <i class="bi bi-telephone-forward me-2"></i><span x-text="$store.i18n.t('bulk.changePhoneType')"></span>
+                        </button>
+                        <button class="dropdown-item" @click="openPhonePrefixModal()">
+                            <i class="bi bi-plus-circle me-2"></i><span x-text="$store.i18n.t('bulk.addPrefix')"></span>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button class="dropdown-item" @click="openFindReplaceModal()">
+                            <i class="bi bi-search me-2"></i><span x-text="$store.i18n.t('bulk.findReplace')"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Label Management -->
+                <button class="btn btn-outline-secondary btn-sm" @click="openLabelManageModal()">
+                    <i class="bi bi-tags me-1"></i><span x-text="$store.i18n.t('labels.manage')"></span>
+                </button>
+
+                <!-- Export -->
+                <button class="btn btn-outline-success btn-sm" @click="openExportModal()">
+                    <i class="bi bi-download me-1"></i><span x-text="$store.i18n.t('contacts.export')"></span>
+                </button>
+            </div>
+
+            <!-- Stats bar -->
+            <div class="stats-bar">
+                <span x-text="$store.i18n.t('contacts.totalCount', {count: contacts.length})"></span>
+                <span x-show="selectedContacts.length > 0" x-text="$store.i18n.t('contacts.selectedCount', {count: selectedContacts.length})"></span>
+                <span x-show="filteredCount !== null && filteredCount !== contacts.length"
+                      x-text="'(showing ' + filteredCount + ')'"></span>
+            </div>
+
+            <!-- Split layout: Table + Edit Panel -->
+            <div class="d-flex gap-3" style="min-height:500px">
+                <div class="flex-grow-1" style="position:relative; min-width:0">
+                    <div x-show="loading" class="loading-overlay">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                    <div id="contacts-table"></div>
+                </div>
+
+                <!-- Right Edit Panel -->
+                <div class="edit-panel" x-show="editPanelOpen" x-cloak>
+                    <div class="card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center py-2">
+                            <strong x-text="$store.i18n.t('edit.title')"></strong>
+                            <button class="btn btn-sm btn-outline-secondary border-0" @click="closeEditPanel()">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                        <div class="card-body p-2" style="overflow-y:auto">
+                            <!-- Photo -->
+                            <div class="text-center mb-2" x-show="editContact?.photoUrl">
+                                <img :src="editContact?.photoUrl" class="rounded-circle" width="64" height="64" style="object-fit:cover">
+                            </div>
+
+                            <!-- Name -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.firstName')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.firstName">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.lastName')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.lastName">
+                            </div>
+
+                            <!-- Nickname -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.nickname')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.nickname">
+                            </div>
+
+                            <!-- Phone Numbers -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.phones')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.phoneNumbers.push({value:'',type:'mobile'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(phone, idx) in editForm.phoneNumbers" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="phone.value" placeholder="+90...">
+                                        <select class="form-select" style="max-width:90px" x-model="phone.type">
+                                            <option value="mobile">Mobile</option>
+                                            <option value="home">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="main">Main</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.phoneNumbers.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Emails -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.emails')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.emails.push({value:'',type:'home'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(email, idx) in editForm.emails" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="email" class="form-control" x-model="email.value">
+                                        <select class="form-select" style="max-width:80px" x-model="email.type">
+                                            <option value="home">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.emails.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Addresses -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.addresses')"></span>
+                                    <button class="btn btn-link btn-sm p-0"
+                                            @click="editForm.addresses.push({type:'home',streetAddress:'',city:'',region:'',postalCode:'',country:'',countryCode:''})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(addr, idx) in editForm.addresses" :key="idx">
+                                    <div class="border rounded p-1 mb-1 position-relative">
+                                        <button class="btn btn-outline-danger btn-sm position-absolute top-0 end-0 p-0 px-1"
+                                                style="z-index:1" @click="editForm.addresses.splice(idx,1)">
+                                            <i class="bi bi-x"></i>
+                                        </button>
+                                        <select class="form-select form-select-sm mb-1" style="max-width:100px" x-model="addr.type">
+                                            <option value="home">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <input type="text" class="form-control form-control-sm mb-1" x-model="addr.streetAddress"
+                                               :placeholder="$store.i18n.t('edit.street')">
+                                        <div class="d-flex gap-1 mb-1">
+                                            <input type="text" class="form-control form-control-sm" x-model="addr.city"
+                                                   :placeholder="$store.i18n.t('edit.city')">
+                                            <input type="text" class="form-control form-control-sm" x-model="addr.postalCode"
+                                                   :placeholder="$store.i18n.t('edit.postalCode')" style="max-width:80px">
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            <input type="text" class="form-control form-control-sm" x-model="addr.region"
+                                                   :placeholder="$store.i18n.t('edit.region')">
+                                            <input type="text" class="form-control form-control-sm" x-model="addr.country"
+                                                   :placeholder="$store.i18n.t('edit.country')">
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Organization + Job Title -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.organization')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.organization">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.jobTitle')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.jobTitle">
+                            </div>
+
+                            <!-- Birthday -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.birthday')"></label>
+                                <input type="text" class="form-control form-control-sm" x-model="editForm.birthday" placeholder="YYYY-MM-DD">
+                            </div>
+
+                            <!-- URLs -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.urls')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.urls.push({value:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(url, idx) in editForm.urls" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="url" class="form-control" x-model="url.value" placeholder="https://...">
+                                        <select class="form-select" style="max-width:90px" x-model="url.type">
+                                            <option value="homepage">Home</option>
+                                            <option value="work">Work</option>
+                                            <option value="blog">Blog</option>
+                                            <option value="profile">Profile</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.urls.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Relations -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0 d-flex justify-content-between">
+                                    <span x-text="$store.i18n.t('columns.relations')"></span>
+                                    <button class="btn btn-link btn-sm p-0" @click="editForm.relations.push({person:'',type:'other'})">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </button>
+                                </label>
+                                <template x-for="(rel, idx) in editForm.relations" :key="idx">
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" class="form-control" x-model="rel.person" :placeholder="$store.i18n.t('edit.personName')">
+                                        <select class="form-select" style="max-width:100px" x-model="rel.type">
+                                            <option value="spouse">Spouse</option>
+                                            <option value="child">Child</option>
+                                            <option value="parent">Parent</option>
+                                            <option value="sibling">Sibling</option>
+                                            <option value="friend">Friend</option>
+                                            <option value="relative">Relative</option>
+                                            <option value="manager">Manager</option>
+                                            <option value="assistant">Assistant</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <button class="btn btn-outline-danger" @click="editForm.relations.splice(idx,1)">
+                                            <i class="bi bi-dash"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- Notes -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.notes')"></label>
+                                <textarea class="form-control form-control-sm" rows="3" x-model="editForm.notes"></textarea>
+                            </div>
+
+                            <!-- Labels (editable) -->
+                            <div class="mb-2">
+                                <label class="form-label form-label-sm mb-0" x-text="$store.i18n.t('columns.labels')"></label>
+                                <div class="label-edit-list">
+                                    <template x-for="label in labels" :key="label.resourceName">
+                                        <div class="form-check form-check-sm">
+                                            <input class="form-check-input" type="checkbox"
+                                                   :id="'el-'+label.resourceName"
+                                                   :checked="editContactHasLabel(label.resourceName)"
+                                                   @change="toggleEditLabel(label.resourceName)">
+                                            <label class="form-check-label small" :for="'el-'+label.resourceName" x-text="label.name"></label>
+                                        </div>
+                                    </template>
+                                </div>
+                                <!-- Create new label inline -->
+                                <div class="input-group input-group-sm mt-1">
+                                    <input type="text" class="form-control" x-model="editNewLabelName"
+                                           :placeholder="$store.i18n.t('bulk.newLabelName')"
+                                           @keydown.enter.prevent="createEditLabel()">
+                                    <button class="btn btn-outline-primary" @click="createEditLabel()" :disabled="!editNewLabelName?.trim()">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer d-flex gap-2 py-2">
+                            <button class="btn btn-primary btn-sm flex-grow-1" @click="saveEditContact()" :disabled="editSaving">
+                                <span x-show="editSaving" class="spinner-border spinner-border-sm me-1"></span>
+                                <i class="bi bi-check-lg me-1" x-show="!editSaving"></i>
+                                <span x-text="$store.i18n.t('edit.save')"></span>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" @click="deleteEditContact()">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== SETTINGS PAGE ==================== -->
+        <div class="page-section" :class="{'active': currentPage==='settings'}">
+            <h4 class="mb-3" x-text="$store.i18n.t('settings.title')"></h4>
+
+            <div class="settings-section">
+                <!-- Auth Mode Toggle -->
+                <div class="card mb-3">
+                    <div class="card-header" x-text="$store.i18n.t('settings.authMode')"></div>
+                    <div class="card-body">
+                        <div class="btn-group w-100 mb-2">
+                            <button class="btn" :class="settingsForm.authMode==='desktop' ? 'btn-primary' : 'btn-outline-primary'"
+                                    @click="settingsForm.authMode='desktop'">
+                                <i class="bi bi-pc-display me-1"></i>
+                                <span x-text="$store.i18n.t('settings.authModeDesktop')"></span>
+                            </button>
+                            <button class="btn" :class="settingsForm.authMode==='web' ? 'btn-primary' : 'btn-outline-primary'"
+                                    @click="settingsForm.authMode='web'">
+                                <i class="bi bi-globe me-1"></i>
+                                <span x-text="$store.i18n.t('settings.authModeWeb')"></span>
+                            </button>
+                        </div>
+                        <small class="text-muted" x-text="settingsForm.authMode==='desktop' ? $store.i18n.t('settings.authModeDesktopDesc') : $store.i18n.t('settings.authModeWebDesc')"></small>
+                    </div>
+                </div>
+
+                <!-- API Credentials -->
+                <div class="card mb-3">
+                    <div class="card-header" x-text="$store.i18n.t('settings.apiCredentials')"></div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label" x-text="$store.i18n.t('settings.clientId')"></label>
+                            <input type="text" class="form-control" x-model="settingsForm.clientId" placeholder="xxxx.apps.googleusercontent.com">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" x-text="$store.i18n.t('settings.clientSecret')"></label>
+                            <input type="password" class="form-control" x-model="settingsForm.clientSecret" placeholder="GOCSPX-xxxx">
+                        </div>
+                        <div class="mb-3" x-show="settingsForm.authMode==='web'">
+                            <label class="form-label" x-text="$store.i18n.t('settings.redirectUri')"></label>
+                            <div class="input-group">
+                                <input type="text" class="form-control bg-light" :value="redirectUri" readonly>
+                                <button class="btn btn-outline-secondary" @click="copyToClipboard(redirectUri)">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                            <button class="btn btn-primary" @click="saveSettings()" :disabled="saving">
+                                <span x-show="saving" class="spinner-border spinner-border-sm me-1"></span>
+                                <span x-text="$store.i18n.t('settings.save')"></span>
+                            </button>
+                            <template x-if="!isAuthenticated">
+                                <button class="btn btn-success" @click="connectGoogle()" :disabled="!settingsForm.clientId || connecting">
+                                    <span x-show="connecting" class="spinner-border spinner-border-sm me-1"></span>
+                                    <i class="bi bi-google me-1" x-show="!connecting"></i>
+                                    <span x-text="$store.i18n.t('settings.connectGoogle')"></span>
+                                </button>
+                            </template>
+                            <template x-if="isAuthenticated">
+                                <button class="btn btn-outline-danger" @click="disconnectGoogle()">
+                                    <i class="bi bi-x-circle me-1"></i>
+                                    <span x-text="$store.i18n.t('settings.disconnect')"></span>
+                                    <span x-show="connectedEmail" class="ms-1">(<span x-text="connectedEmail"></span>)</span>
+                                </button>
+                            </template>
+                        </div>
+                        <div class="alert alert-info mt-2 mb-0" x-show="connecting">
+                            <i class="bi bi-hourglass-split me-1"></i>
+                            <span x-text="$store.i18n.t('settings.connectingDesktop')"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== HELP PAGE ==================== -->
+        <div class="page-section" :class="{'active': currentPage==='help'}">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h4 class="mb-0" x-text="$store.i18n.t('help.title')"></h4>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn" :class="settingsForm.authMode==='desktop' ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="settingsForm.authMode='desktop'">
+                        <i class="bi bi-pc-display me-1"></i>
+                        <span x-text="$store.i18n.t('settings.authModeDesktop')"></span>
+                    </button>
+                    <button class="btn" :class="settingsForm.authMode==='web' ? 'btn-primary' : 'btn-outline-primary'"
+                            @click="settingsForm.authMode='web'">
+                        <i class="bi bi-globe me-1"></i>
+                        <span x-text="$store.i18n.t('settings.authModeWeb')"></span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step1title')"></h5>
+                <p x-text="$store.i18n.t('help.step1desc')"></p>
+                <a href="https://console.cloud.google.com/projectcreate" target="_blank" class="btn btn-sm btn-outline-primary"
+                   x-text="$store.i18n.t('help.step1link')"></a>
+            </div>
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step2title')"></h5>
+                <p x-text="$store.i18n.t('help.step2desc')"></p>
+                <a href="https://console.cloud.google.com/apis/library/people.googleapis.com" target="_blank"
+                   class="btn btn-sm btn-outline-primary" x-text="$store.i18n.t('help.step2link')"></a>
+            </div>
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step3title')"></h5>
+                <p x-text="$store.i18n.t('help.step3desc')"></p>
+            </div>
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step4title')"></h5>
+                <p x-show="settingsForm.authMode==='desktop'" x-text="$store.i18n.t('help.step4descDesktop')"></p>
+                <p x-show="settingsForm.authMode==='web'" x-text="$store.i18n.t('help.step4descWeb')"></p>
+                <a href="https://console.cloud.google.com/apis/credentials" target="_blank"
+                   class="btn btn-sm btn-outline-primary" x-text="$store.i18n.t('help.step4link')"></a>
+            </div>
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step5title')"></h5>
+                <template x-if="settingsForm.authMode==='web'">
+                    <div>
+                        <p x-text="$store.i18n.t('help.step5desc')"></p>
+                        <code class="d-block p-2 bg-dark text-light rounded" x-text="redirectUri"></code>
+                    </div>
+                </template>
+                <p x-show="settingsForm.authMode==='desktop'" class="text-muted fst-italic"
+                   x-text="$store.i18n.t('help.step5notNeeded')"></p>
+            </div>
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step6title')"></h5>
+                <p x-text="$store.i18n.t('help.step6desc')"></p>
+            </div>
+            <div class="help-step">
+                <h5 x-text="$store.i18n.t('help.step7title')"></h5>
+                <p x-show="settingsForm.authMode==='desktop'" x-text="$store.i18n.t('help.step7descDesktop')"></p>
+                <p x-show="settingsForm.authMode==='web'" x-text="$store.i18n.t('help.step7descWeb')"></p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Label Management Modal -->
+    <div class="modal fade" id="labelModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('bulk.manageLabels')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs mb-3">
+                        <li class="nav-item">
+                            <button class="nav-link" :class="{'active': labelModalTab==='add'}"
+                                    @click="labelModalTab='add'" x-text="$store.i18n.t('bulk.addLabels')"></button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" :class="{'active': labelModalTab==='remove'}"
+                                    @click="labelModalTab='remove'" x-text="$store.i18n.t('bulk.removeLabels')"></button>
+                        </li>
+                    </ul>
+                    <div class="label-list-modal">
+                        <template x-for="label in labels" :key="label.resourceName">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" :id="'lm-'+label.resourceName"
+                                       :checked="labelModalTab==='add' ? labelsToAdd.includes(label.resourceName) : labelsToRemove.includes(label.resourceName)"
+                                       @change="toggleLabelSelection(label.resourceName)">
+                                <label class="form-check-label" :for="'lm-'+label.resourceName" x-text="label.name"></label>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="mt-3 border-top pt-3">
+                        <strong x-text="$store.i18n.t('bulk.createNewLabel')"></strong>
+                        <div class="input-group mt-1">
+                            <input type="text" class="form-control" x-model="newLabelName" :placeholder="$store.i18n.t('bulk.newLabelName')">
+                            <button class="btn btn-outline-primary" @click="createAndSelectLabel()" :disabled="!newLabelName.trim()">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-primary" @click="applyLabelChanges()" :disabled="labelProcessing">
+                        <span x-show="labelProcessing" class="spinner-border spinner-border-sm me-1"></span>
+                        <span x-text="$store.i18n.t('bulk.apply')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Split Contacts Modal -->
+    <div class="modal fade" id="splitModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('split.title')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p x-text="$store.i18n.t('split.description')"></p>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="splitCopyFields" x-model="splitOptions.copyFields">
+                        <label class="form-check-label" for="splitCopyFields" x-text="$store.i18n.t('split.copyFields')"></label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="splitKeepLabels" x-model="splitOptions.keepLabels">
+                        <label class="form-check-label" for="splitKeepLabels" x-text="$store.i18n.t('split.keepLabels')"></label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="splitExtraLabel" x-model="splitOptions.addExtraLabel">
+                        <label class="form-check-label" for="splitExtraLabel" x-text="$store.i18n.t('split.addExtraLabel')"></label>
+                    </div>
+                    <div x-show="splitOptions.addExtraLabel" class="ms-4 mt-2">
+                        <select class="form-select form-select-sm mb-2" x-model="splitOptions.extraLabelRn">
+                            <option value="" x-text="$store.i18n.t('split.selectOrCreateLabel')"></option>
+                            <template x-for="label in labels" :key="label.resourceName">
+                                <option :value="label.resourceName" x-text="label.name"></option>
+                            </template>
+                        </select>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" x-model="splitOptions.newLabelName"
+                                   :placeholder="$store.i18n.t('bulk.newLabelName')">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-warning" @click="executeSplit()" :disabled="splitProcessing">
+                        <span x-show="splitProcessing" class="spinner-border spinner-border-sm me-1"></span>
+                        <span x-text="$store.i18n.t('split.confirm')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div class="modal fade" id="exportModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('export.title')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('export.format')"></label>
+                        <div class="btn-group w-100">
+                            <button class="btn btn-sm" :class="exportOptions.format==='csv' ? 'btn-primary' : 'btn-outline-primary'"
+                                    @click="exportOptions.format='csv'" x-text="$store.i18n.t('export.csv')"></button>
+                            <button class="btn btn-sm" :class="exportOptions.format==='fixed' ? 'btn-primary' : 'btn-outline-primary'"
+                                    @click="exportOptions.format='fixed'" x-text="$store.i18n.t('export.fixedLength')"></button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('export.fields')"></label>
+                        <div style="max-height:200px;overflow-y:auto">
+                            <template x-for="col in allColumns" :key="col.key">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" :id="'exp-'+col.key"
+                                           :checked="exportOptions.fields.includes(col.key)"
+                                           @change="toggleExportField(col.key)">
+                                    <label class="form-check-label" :for="'exp-'+col.key" x-text="$store.i18n.t('columns.'+col.key)"></label>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="expHeader" x-model="exportOptions.includeHeader">
+                        <label class="form-check-label" for="expHeader" x-text="$store.i18n.t('export.includeHeader')"></label>
+                    </div>
+                    <div x-show="exportOptions.format==='fixed'" class="mb-3">
+                        <label class="form-label" x-text="$store.i18n.t('export.extraPadding')"></label>
+                        <input type="number" class="form-control form-control-sm" x-model.number="exportOptions.extraPadding"
+                               min="1" max="20" style="width:100px">
+                    </div>
+                    <div class="alert alert-info small mb-0" x-show="activeFilter">
+                        <i class="bi bi-info-circle me-1"></i>
+                        <span x-text="$store.i18n.t('export.filteredNote', {count: filteredCount || 0})"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-success" @click="executeExport()" :disabled="exporting">
+                        <span x-show="exporting" class="spinner-border spinner-border-sm me-1"></span>
+                        <i class="bi bi-download me-1"></i><span x-text="$store.i18n.t('export.download')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Progress Overlay -->
+    <div class="bulk-progress-overlay" x-show="bulkProgress" x-cloak>
+        <div class="card shadow p-3 text-center" style="min-width:300px">
+            <div class="spinner-border text-primary mb-2 mx-auto"></div>
+            <div class="fw-bold" x-text="$store.i18n.t('bulk.processing')"></div>
+            <div class="mt-1">
+                <span x-text="(bulkProgress?.current || 0) + ' / ' + (bulkProgress?.total || 0)"></span>
+            </div>
+            <div class="text-muted small mt-1" x-show="bulkProgress?.currentName"
+                 x-text="bulkProgress?.currentName"></div>
+            <div class="progress mt-2" style="height:6px">
+                <div class="progress-bar" :style="'width:' + (bulkProgress?.total ? Math.round((bulkProgress?.current||0)/(bulkProgress?.total)*100) : 0) + '%'"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phone Type Change Modal -->
+    <div class="modal fade" id="phoneTypeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('phoneType.title')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p x-text="$store.i18n.t('phoneType.description')"></p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('phoneType.from')"></label>
+                        <div class="form-control bg-light" x-text="phoneTypeFilter"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('phoneType.to')"></label>
+                        <select class="form-select" x-model="phoneTypeNewType">
+                            <option value="mobile">mobile</option>
+                            <option value="home">home</option>
+                            <option value="work">work</option>
+                            <option value="main">main</option>
+                            <option value="homeFax">homeFax</option>
+                            <option value="workFax">workFax</option>
+                            <option value="pager">pager</option>
+                            <option value="other">other</option>
+                            <option value="_custom" x-text="$store.i18n.t('phoneType.customOption')"></option>
+                        </select>
+                        <input type="text" class="form-control form-control-sm mt-1" x-show="phoneTypeNewType==='_custom'"
+                               x-model="phoneTypeCustomType" :placeholder="$store.i18n.t('phoneType.customPlaceholder')"
+                               @keydown.enter.prevent="executePhoneTypeChange()">
+                    </div>
+                    <div class="alert alert-info small mb-0">
+                        <span x-text="$store.i18n.t('phoneType.info', {
+                            count: selectedContacts.filter(c => c.phoneNumbers && c.phoneNumbers.some(p => p.type === phoneTypeFilter)).length
+                        })"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-primary" @click="executePhoneTypeChange()"
+                            :disabled="phoneTypeProcessing || (phoneTypeNewType==='_custom' && !phoneTypeCustomType.trim())">
+                        <span x-show="phoneTypeProcessing" class="spinner-border spinner-border-sm me-1"></span>
+                        <span x-text="$store.i18n.t('phoneType.execute')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Find & Replace Modal -->
+    <div class="modal fade" id="findReplaceModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-search me-2"></i><span x-text="$store.i18n.t('findReplace.title')"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('findReplace.field')"></label>
+                        <select class="form-select" x-model="findReplace.field">
+                            <option value="firstName" x-text="$store.i18n.t('columns.firstName')"></option>
+                            <option value="lastName" x-text="$store.i18n.t('columns.lastName')"></option>
+                            <option value="phone" x-text="$store.i18n.t('columns.phones')"></option>
+                            <option value="email" x-text="$store.i18n.t('columns.emails')"></option>
+                            <option value="organization" x-text="$store.i18n.t('columns.organization')"></option>
+                            <option value="jobTitle" x-text="$store.i18n.t('columns.jobTitle')"></option>
+                            <option value="notes" x-text="$store.i18n.t('columns.notes')"></option>
+                            <option value="nickname" x-text="$store.i18n.t('columns.nickname')"></option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('findReplace.find')"></label>
+                        <input type="text" class="form-control" x-model="findReplace.find" autofocus>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('findReplace.replaceWith')"></label>
+                        <input type="text" class="form-control" x-model="findReplace.replace"
+                               :placeholder="$store.i18n.t('findReplace.emptyToDelete')">
+                    </div>
+                    <div class="d-flex gap-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="frCaseSensitive" x-model="findReplace.caseSensitive">
+                            <label class="form-check-label" for="frCaseSensitive" x-text="$store.i18n.t('findReplace.caseSensitive')"></label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="frWholeField" x-model="findReplace.wholeField">
+                            <label class="form-check-label" for="frWholeField" x-text="$store.i18n.t('findReplace.wholeField')"></label>
+                        </div>
+                    </div>
+                    <div class="alert alert-info small mt-3 mb-0">
+                        <span x-text="$store.i18n.t('findReplace.info', { count: selectedContacts.length })"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-warning" @click="executeFindReplace()"
+                            :disabled="findReplaceProcessing || !findReplace.find.trim()">
+                        <span x-show="findReplaceProcessing" class="spinner-border spinner-border-sm me-1"></span>
+                        <i class="bi bi-arrow-repeat me-1" x-show="!findReplaceProcessing"></i>
+                        <span x-text="$store.i18n.t('findReplace.execute')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phone Prefix Modal -->
+    <div class="modal fade" id="phonePrefixModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('phonePrefix.title')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p x-text="$store.i18n.t('phonePrefix.description')"></p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('phonePrefix.prefix')"></label>
+                        <input type="text" class="form-control" x-model="phonePrefixValue" placeholder="+90, 0, +49...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" x-text="$store.i18n.t('phonePrefix.mode')"></label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" id="prefixIfMissing" value="ifMissing" x-model="phonePrefixMode">
+                            <label class="form-check-label" for="prefixIfMissing" x-text="$store.i18n.t('phonePrefix.ifMissing')"></label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" id="prefixAlways" value="always" x-model="phonePrefixMode">
+                            <label class="form-check-label" for="prefixAlways" x-text="$store.i18n.t('phonePrefix.always')"></label>
+                        </div>
+                    </div>
+                    <div class="alert alert-warning small mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        <span x-text="$store.i18n.t('phonePrefix.warning')"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-primary" @click="executePhonePrefix()"
+                            :disabled="phonePrefixProcessing || !phonePrefixValue.trim()">
+                        <span x-show="phonePrefixProcessing" class="spinner-border spinner-border-sm me-1"></span>
+                        <span x-text="$store.i18n.t('phonePrefix.execute')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phone Clean Modal -->
+    <div class="modal fade" id="phoneCleanModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('phoneClean.title')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p x-text="$store.i18n.t('phoneClean.description')"></p>
+                    <div class="list-group mb-3">
+                        <template x-for="(item, idx) in phoneCleanChars" :key="idx">
+                            <label class="list-group-item d-flex align-items-center gap-2">
+                                <input class="form-check-input mt-0" type="checkbox" x-model="item.checked">
+                                <code class="fs-5 px-2 bg-light border rounded" x-text="item.char"></code>
+                                <span class="text-muted small" x-text="item.label"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="alert alert-warning small mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        <span x-text="$store.i18n.t('phoneClean.warning')"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                    <button class="btn btn-warning" @click="executePhoneClean()"
+                            :disabled="phoneCleanProcessing || !phoneCleanChars.some(c => c.checked)">
+                        <span x-show="phoneCleanProcessing" class="spinner-border spinner-border-sm me-1"></span>
+                        <i class="bi bi-phone me-1" x-show="!phoneCleanProcessing"></i>
+                        <span x-text="$store.i18n.t('phoneClean.execute')"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Label Management Modal -->
+    <div class="modal fade" id="labelManageModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" x-text="$store.i18n.t('labels.manage')"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Create new label -->
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" x-model="manageLabelNewName"
+                               :placeholder="$store.i18n.t('bulk.newLabelName')"
+                               @keydown.enter.prevent="createManagedLabel()">
+                        <button class="btn btn-primary" @click="createManagedLabel()" :disabled="!manageLabelNewName?.trim()">
+                            <i class="bi bi-plus-lg me-1"></i><span x-text="$store.i18n.t('labels.create')"></span>
+                        </button>
+                    </div>
+                    <!-- Label list -->
+                    <div class="list-group" style="max-height:350px;overflow-y:auto">
+                        <template x-for="label in labels" :key="label.resourceName">
+                            <div class="list-group-item d-flex align-items-center justify-content-between py-2 px-3">
+                                <span x-text="label.name" class="flex-grow-1"></span>
+                                <span class="badge bg-secondary me-2" x-text="label.memberCount || 0"></span>
+                                <button class="btn btn-outline-danger btn-sm p-0 px-1" @click="deleteManagedLabel(label)"
+                                        :title="$store.i18n.t('labels.delete')">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </template>
+                        <div x-show="labels.length === 0" class="list-group-item text-muted text-center"
+                             x-text="$store.i18n.t('labels.noLabels')"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" x-text="$store.i18n.t('bulk.cancel')"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Toast container -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.0/dist/js/tabulator.min.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
+<script src="/js/app.js"></script>
+
+</body>
+</html>
